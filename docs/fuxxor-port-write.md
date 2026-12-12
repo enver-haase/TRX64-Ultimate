@@ -43,4 +43,8 @@ which needs the 1541 that the bench does not have.
 
 - Board: the bitstream (`TRX_SID=redip2 TRX_FEATURES=jtag` for a JTAG load) on a C64 Ultimate, `ef2-inst4a.prg`
   and `test-fuxxored.prg` with the internal 1541.
-- Timing of the new path `last_bus` → `ram_din` in the full build.
+
+## Build
+
+`TRX_SID=redip2 TRX_FEATURES=jtag`, Vivado 2024.1, XC7A50T: timing met (WNS 0.148 ns, WHS 0.052 ns), 84 % of
+the LUTs, every slice used. With `redip8` and `jtag` the design does not fit (6337 slices needed, 5906 free).
