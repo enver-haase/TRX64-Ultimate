@@ -35,8 +35,33 @@ set_property -dict {PACKAGE_PIN Y14 IOSTANDARD LVCMOS33 PULLUP true} [get_ports 
 set_property -dict {PACKAGE_PIN T11 IOSTANDARD LVCMOS33} [get_ports WIFI_RTS]
 set_property -dict {PACKAGE_PIN T10 IOSTANDARD LVCMOS33 PULLUP true} [get_ports WIFI_CTS]
 
-set_false_path -to [get_ports {led[*] uart_txd WIFI_TXD WIFI_RTS}]
-set_false_path -from [get_ports {uart_rxd hdmi_hpd btn[*] WIFI_RXD WIFI_CTS}]
+# an original C64 keyboard on the Arduino header (c64_matrix_kbd.v), 3.3 V, all lines pulled up.
+# kb_row[r] = port B bit r on D0-D7, kb_col[c] = port A bit c on D8, D9, D11, D12, D13, D10, SCL, SDA
+# (SCL and SDA have 2.2 k pull-ups on the board), RESTORE on pin 8 of the Raspberry Pi header (GPIO14);
+# the keyboard's ground on a GND pin, its 5 V pin open. Not on A0-A5: the board's dividers for the
+# analog inputs load those header pins to ground (TUL schematic, sheet 4).
+set_property PACKAGE_PIN T14 [get_ports {kb_row[0]}]
+set_property PACKAGE_PIN U12 [get_ports {kb_row[1]}]
+set_property PACKAGE_PIN U13 [get_ports {kb_row[2]}]
+set_property PACKAGE_PIN V13 [get_ports {kb_row[3]}]
+set_property PACKAGE_PIN V15 [get_ports {kb_row[4]}]
+set_property PACKAGE_PIN T15 [get_ports {kb_row[5]}]
+set_property PACKAGE_PIN R16 [get_ports {kb_row[6]}]
+set_property PACKAGE_PIN U17 [get_ports {kb_row[7]}]
+set_property PACKAGE_PIN V17 [get_ports {kb_col[0]}]
+set_property PACKAGE_PIN V18 [get_ports {kb_col[1]}]
+set_property PACKAGE_PIN R17 [get_ports {kb_col[2]}]
+set_property PACKAGE_PIN P18 [get_ports {kb_col[3]}]
+set_property PACKAGE_PIN N17 [get_ports {kb_col[4]}]
+set_property PACKAGE_PIN T16 [get_ports {kb_col[5]}]
+set_property PACKAGE_PIN P16 [get_ports {kb_col[6]}]
+set_property PACKAGE_PIN P15 [get_ports {kb_col[7]}]
+set_property PACKAGE_PIN V6  [get_ports kb_restore_n]
+set_property IOSTANDARD LVCMOS33 [get_ports {kb_row[*] kb_col[*] kb_restore_n}]
+set_property PULLUP true [get_ports {kb_row[*] kb_col[*] kb_restore_n}]
+
+set_false_path -to [get_ports {led[*] uart_txd WIFI_TXD WIFI_RTS kb_col[*]}]
+set_false_path -from [get_ports {uart_rxd hdmi_hpd btn[*] WIFI_RXD WIFI_CTS kb_row[*] kb_col[*] kb_restore_n}]
 
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
 set_property BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP [current_design]

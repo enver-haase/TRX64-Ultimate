@@ -13,7 +13,8 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 | HDMI through GTP transceivers, clock synthesizers | TMDS pairs on the PL, one 125 MHz oscillator | stage B |
 | ESP32 WiFi module on a UART | none | the four UART lines on PMODB (pin 1 `WIFI_TXD`, 2 `WIFI_RXD`, 3 `WIFI_RTS`, 4 `WIFI_CTS`, 3.3 V) for an ESP32 board with Gideon's module firmware; not yet tried |
 | Ethernet, USB, SD card on the FPGA | all three on the PS | open, see "Open decisions" |
-| C64 keyboard, joysticks, expansion port, IEC port | none | open |
+| C64 keyboard | none | an original C64 keyboard on the Arduino header, scanned by `c64_matrix_kbd.v` (wiring below); the ARM side's key registers stay |
+| joysticks, expansion port, IEC port | none | open |
 
 ## Stages
 
@@ -40,12 +41,38 @@ The build (Vivado 2024.1) leaves `build/c64_pynq.bit` and `build/ps7_init.tcl`.
 runs `ps7_init`, writes `ultimate.bin` (flat binary for 0x30000) to the DDR, releases the RISC-V and prints
 its console for the given seconds. `xsdb .../start.tcl - 10` only prints the console of a running system.
 
-Stage B: 26,625 LUTs (50 %), 63.5 block RAM tiles (45 %); timing met (worst setup slack 0.200 ns, hold
-0.023 ns). `c64_core` is synthesized out of context and cached, which takes 8.5 of the build's 23 minutes
+Stage B: 26,776 LUTs (50 %), 63.5 block RAM tiles (45 %); timing met (worst setup slack 0.071 ns). `c64_core` is synthesized out of context and cached, which takes 8.5 of the build's 23 minutes
 the first time. `vivado` and `xsdb` are in `/tools/Xilinx/Vivado/2024.1/bin`.
 
     xsdb designs/c64_pynq/scripts/c64.tcl roms <kernal> <basic> <chargen>
     xsdb designs/c64_pynq/scripts/c64.tcl screen
+
+## An original C64 keyboard
+
+The keyboard's 20-pin connector, wire by wire (3.3 V on all lines, the FPGA's pull-ups; pin 2 is the
+key, pin 4 (5 V) stays open):
+
+| Keyboard pin | Line | Board |
+|---|---|---|
+| 1 | ground | GND |
+| 3 | RESTORE | Raspberry Pi header pin 8 (GPIO14) |
+| 12, 11, 10, 5, 8, 7, 6, 9 | rows, CIA 1 port B bits 0 to 7 | Arduino D0 to D7 |
+| 13, 19, 18, 17, 16 | columns, CIA 1 port A bits 0 to 4 | Arduino D8, D9, D11, D12, D13 |
+| 15, 14, 20 | columns, port A bits 5, 6, 7 | Arduino D10, SCL, SDA |
+
+The Arduino header's A0 to A5 are not used: the board's dividers for the analog inputs load them to
+ground (TUL schematic, sheet 4). Without a keyboard no key reads as pressed. Not yet tried with a keyboard.
+
+## The bitstream as a release
+
+    designs/c64_pynq/ci/key.sh
+    designs/c64_pynq/ci/publish.sh <owner/repository> [board-report.txt]
+
+`key.sh` prints the entry name of the tree, `pynq-<key>`: a hash over the files the build reads.
+`publish.sh` puts `build/c64_pynq.bit` with `ps7_init.tcl`, the reports and checksums into a
+pre-release of that name; `.github/workflows/pynq.yml` then finds it for every commit with that key
+and checks the timing recorded there. The order for a new state: build, try on the board, commit,
+publish, push.
 
 ## Memory map on the ARM side
 

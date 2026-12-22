@@ -53,7 +53,7 @@ set glue [cb_block $cbtxt "read_verilog -sv hdmi_gtp.v" "flash_gate.vhd ultimate
 if {[regsub { top\.v } $glue " [file join $out pynq_top.v] " glue] != 1} { error "top.v not found in c64_basic's file list" }
 eval $glue
 read_verilog [list [file join $here ui2axi.v] [file join $here pynq_mgmt.v] [file join $here pynq_dbg.v] \
-    [file join $here tmds_ddr.v]]
+    [file join $here tmds_ddr.v] [file join $here c64_matrix_kbd.v]]
 read_xdc [file join $here pins.xdc]
 
 synth_design -top pynq_top -part $part

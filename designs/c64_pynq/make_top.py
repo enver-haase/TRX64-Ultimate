@@ -78,7 +78,10 @@ cut("module top #(", '`include "hdmi_modes.vh"', '''module pynq_top (
     output wire        uart_txd,            // the application's console, 115200 8N1
     input  wire        uart_rxd,
     output wire        WIFI_TXD, WIFI_RTS,  // the ESP32 WiFi module's UART (PMODB)
-    input  wire        WIFI_RXD, WIFI_CTS
+    input  wire        WIFI_RXD, WIFI_CTS,
+    inout  wire [7:0]  kb_col,              // an original C64 keyboard on the Arduino header (c64_matrix_kbd.v, pins.xdc)
+    input  wire [7:0]  kb_row,
+    input  wire        kb_restore_n
 );
     localparam [1:0] FPGA_TYPE = 2'd2;      // the application takes the C64 Ultimate's flash layout from it
 `include "hdmi_modes.vh"
@@ -122,7 +125,9 @@ cut("module top #(", '`include "hdmi_modes.vh"', '''module pynq_top (
     wire [10:0] mgmt_joy;
     assign KBJOY_1_JOY   = ~mgmt_joy[4:0];
     assign KBJOY_2_JOY   = ~mgmt_joy[9:5];
-    assign KBJOY_RESTORE = ~mgmt_joy[10];
+    wire [63:0] mx_keys;
+    wire        mx_restore;
+    assign KBJOY_RESTORE = ~(mgmt_joy[10] | mx_restore);
 ''')
 
 # the expansion port's pads
@@ -280,9 +285,11 @@ cut("    IOBUF b_scl18 (", "    IOBUF b_sda33 (.IO(I2C33_SDA), .I(1'b0), .T(~sda
     assign {scl33_in, sclhd_in, scl18_in} = ~scl_lo;
     assign {sda33_in, sdahd_in, sda18_in} = ~sda_lo;
 ''')
-# the keyboard on the I2C expander: the matrix comes from the ARM side
+# the keyboard on the I2C expander: the matrix comes from the ARM side and from an original keyboard on the pins
 cut("    c64u_keyboard kb (.clk(clk50)", ".pause(kb_pause | mc_kb_pause), .parked(kb_parked));\n",
-    '''    assign kb_keys    = mgmt_keys;
+    '''    c64_matrix_kbd mx (.clk(clk50), .rst(1'b0), .col(kb_col), .row(kb_row), .restore_n(kb_restore_n),
+                       .keys(mx_keys), .restore(mx_restore));
+    assign kb_keys    = mgmt_keys | mx_keys;
     assign kb_status  = 16'd0;
     assign kb_scl_low = 1'b0;
     assign kb_sda_low = 1'b0;
