@@ -63,6 +63,22 @@ key, pin 4 (5 V) stays open):
 The Arduino header's A0 to A5 are not used: the board's dividers for the analog inputs load them to
 ground (TUL schematic, sheet 4). Without a keyboard no key reads as pressed. Not yet tried with a keyboard.
 
+## The WiFi module
+
+An ESP32 board with the module firmware of Gideon's repository on PMODB (3.3 V). The lines cross: what
+the FPGA sends goes to the module's receiver.
+
+| PMODB pin | FPGA line | ESP32 with `software/wifi/raw_u64` | ESP32-S3 with `software/u64ctrl` |
+|---|---|---|---|
+| 1 | `WIFI_TXD` (out) | GPIO3 (RX) | GPIO44 (RX) |
+| 2 | `WIFI_RXD` (in) | GPIO1 (TX) | GPIO43 (TX) |
+| 3 | `WIFI_RTS` (out) | GPIO35 (CTS) | GPIO16 (CTS) |
+| 4 | `WIFI_CTS` (in) | GPIO32 (RTS) | GPIO15 (RTS) |
+| 5 | ground | GND | GND |
+
+The module is powered from its own USB socket; PMODB pin 6 (3.3 V) stays open then. The GPIO numbers
+are those of the firmware's `main/pinout.h`. Not yet tried with a module.
+
 ## The bitstream as a release
 
     designs/c64_pynq/ci/key.sh
