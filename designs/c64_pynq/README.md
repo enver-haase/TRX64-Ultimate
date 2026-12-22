@@ -1,0 +1,62 @@
+# c64_pynq: TRX64 Ultimate on the PYNQ-Z2
+
+Goal: the C64 core with the 1541 drive of `designs/c64_basic`, with the Ultimate application
+running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
+
+## How the board differs
+
+| C64 Ultimate | PYNQ-Z2 | Here |
+|---|---|---|
+| 128 MB DDR2 on the FPGA | no memory on the PL; 512 MB DDR3 on the PS | 128 MB of the PS DDR through `S_AXI_HP0` (`ui2axi.v` behind c64_basic's `mig_arb`) |
+| app loaded from the SPI flash | no flash on the PL | the ARM side puts the application into the memory and writes the boot ROM's magic (`pynq_mgmt.v`) |
+| console UART on a header | USB serial belongs to the PS | a FIFO read through `pynq_mgmt.v`; also 115200 8N1 on PMODA pin 1 (out), pin 2 (in) |
+| HDMI through GTP transceivers, clock synthesizers | TMDS pairs on the PL, one 125 MHz oscillator | stage B |
+| ESP32 WiFi module on a UART | none | the four UART lines on PMODB (pin 1 `WIFI_TXD`, 2 `WIFI_RXD`, 3 `WIFI_RTS`, 4 `WIFI_CTS`, 3.3 V) for an ESP32 board with Gideon's module firmware; not yet tried |
+| Ethernet, USB, SD card on the FPGA | all three on the PS | open, see "Open decisions" |
+| C64 keyboard, joysticks, expansion port, IEC port | none | open |
+
+## Stages
+
+- **A: the application side.** Gideon's RISC-V with `ultimate_sys.vhd` unchanged at 100 MHz (FCLK0), its
+  memory in the PS DDR, the C64 side answered by stubs (`docs/ultimate-app-hw-spec.md` 6.1). Capability
+  word `0x24640202` (c64_basic's without Ethernet and USB).
+  Passed on the board: the unmodified U64-II application of Gideon's repository (commit `a01c04e8`)
+  runs through its init functions into the main loop; no error on the memory port.
+- **B: the C64.** `c64_core` (icepi), the serial bus to drive A, DMA and ROM load, cartridge and REU
+  ports of `mig_arb`, picture and sound on HDMI.
+  On the board (22-Dec-2026): the application starts the C64 with its built-in KERNAL (welcome text on
+  the C64's screen); with the three original ROMs written by `scripts/c64.tcl roms` the C64 comes up to
+  `READY.`, and a key pressed through the matrix registers (`c64.tcl key 1 2`) appears as `A`.
+  Not yet checked: picture and sound on HDMI, drive A on the serial bus, DMA load, REU.
+- **C: the outside world.** Storage for disk images, network, keyboard.
+
+## Build and start
+
+    vivado -mode batch -nojournal -nolog -source designs/c64_pynq/build.tcl
+    xsdb designs/c64_pynq/scripts/start.tcl <ultimate.bin> [seconds]
+
+The build (Vivado 2024.1) leaves `build/c64_pynq.bit` and `build/ps7_init.tcl`.
+`start.tcl` needs no Linux and no SD card on the board: it resets the PS over JTAG, loads the bitstream,
+runs `ps7_init`, writes `ultimate.bin` (flat binary for 0x30000) to the DDR, releases the RISC-V and prints
+its console for the given seconds. `xsdb .../start.tcl - 10` only prints the console of a running system.
+
+Stage B: 26,625 LUTs (50 %), 63.5 block RAM tiles (45 %); timing met (worst setup slack 0.200 ns, hold
+0.023 ns). `c64_core` is synthesized out of context and cached, which takes 8.5 of the build's 23 minutes
+the first time. `vivado` and `xsdb` are in `/tools/Xilinx/Vivado/2024.1/bin`.
+
+    xsdb designs/c64_pynq/scripts/c64.tcl roms <kernal> <basic> <chargen>
+    xsdb designs/c64_pynq/scripts/c64.tcl screen
+
+## Memory map on the ARM side
+
+- `0x43C0_0000`: `pynq_mgmt.v` (registers in its header).
+- `RAM_BASE` (reset `0x1000_0000`) + the C64U's DDR2 byte address: the application's 64 MB from 0,
+  REU at 16 MB, and so on as in `docs/ultimate-app-hw-spec.md` 3a.
+
+## Open decisions
+
+- Linux on the PS (as a bridge for network, USB keyboard and files) or nothing on the PS.
+- Which application in the end: Gideon's U64-II application, or TRX64's own (`software/trx64u`, built
+  against the MultiCore SDK).
+- Storage and network: through the PS, or through modules on the PL headers (RMII PHY, SD card, SPI
+  flash), which Gideon's blocks drive as they are.
