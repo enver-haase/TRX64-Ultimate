@@ -103,7 +103,8 @@ jobs:
   # one, so a server is never without a keeper while runs come; the hourly sweep (vivado-sweep.yml) and the server's power-off cap are the net.
   vivado_server:
     name: "Vivado server (Hetzner): kept to minute 55 of its paid hour, then deleted"
-    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # Fork (pynq-z2): only in the repository that has the server's secrets; a push to a fork has none, and the job failed there on every run.
+    if: ${{ always() && github.repository == 'Jondalar/TRX64-Ultimate' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     permissions:
