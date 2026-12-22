@@ -102,8 +102,17 @@ program and the Ultimate application into one `BOOT.BIN` for the board's QSPI fl
 places the application at 0x30000 of the RISC-V's memory. `scripts/arm.tcl` starts the same parts over
 JTAG.
 
-Tried over JTAG: the application runs into its main loop, its console on the serial port. Not yet done:
-`BOOT.BIN` in the flash, the SD card as the application's flash, Ethernet.
+The board's QSPI flash is read and written over JTAG, with a second small ARM program (`arm/qspi`):
+
+    xsdb ports/c64_pynq/scripts/qspi.tcl id
+    xsdb ports/c64_pynq/scripts/qspi.tcl read  <file>          # all 16 MB, for a backup
+    xsdb ports/c64_pynq/scripts/qspi.tcl write build/BOOT.BIN  # erases, writes, reads back and compares
+
+With `BOOT.BIN` in the flash and the boot jumper on QSPI the board starts by itself.
+
+Tried over JTAG: the application runs into its main loop, its console on the serial port; the flash
+answers (S25FL128S) and reads the same twice. Not yet done: `BOOT.BIN` written to the flash, the SD card
+as the application's flash, Ethernet.
 
 ## The bitstream as a release
 

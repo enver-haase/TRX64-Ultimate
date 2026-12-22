@@ -41,4 +41,8 @@ flags=(-mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard -O2 -g -Wall -Wextra -ffunct
 arm-none-eabi-gcc "${flags[@]}" -I"$bsp/include" -o "$sw/c64_pynq.elf" "$here"/*.c \
   -L"$bsp/lib" -T"$sw/empty/lscript.ld" -specs="$sw/empty/Xilinx.spec" -Wl,-build-id=none -Wl,--gc-sections \
   -Wl,--start-group,-lxil,-lgcc,-lc,--end-group
-arm-none-eabi-size "$sw/fsbl/executable.elf" "$sw/c64_pynq.elf"
+# 5. the flash tool of scripts/qspi.tcl
+arm-none-eabi-gcc "${flags[@]}" -I"$bsp/include" -o "$sw/qspi.elf" "$here"/qspi/*.c \
+  -L"$bsp/lib" -T"$sw/empty/lscript.ld" -specs="$sw/empty/Xilinx.spec" -Wl,-build-id=none -Wl,--gc-sections \
+  -Wl,--start-group,-lxil,-lgcc,-lc,--end-group
+arm-none-eabi-size "$sw/fsbl/executable.elf" "$sw/c64_pynq.elf" "$sw/qspi.elf"
