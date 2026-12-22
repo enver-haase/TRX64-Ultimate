@@ -6,6 +6,9 @@
 //
 //   0x00  ID        'C64P' (0x43363450)                                  ro
 //   0x04  CTRL      bit 0 = hold the RISC-V in reset (1 after power-up)  rw
+//                   bit 1 = a program serves the flash window (FLASH_REQ);
+//                   0: every access is answered at once and reads 0xFF,
+//                   an empty flash
 //   0x08  RAM_BASE  physical address of the 128 MB the PL uses in the    rw
 //                   PS DDR (reset 0x1000_0000)
 //   0x0C  STATUS    bit 0 = AXI error on the memory port (sticky),       ro
@@ -31,6 +34,11 @@
 //   0x54  KEYS_HI   down
 //   0x58  JOY       bits 4:0 joystick 1, 9:5 joystick 2 (up, down, left, rw
 //                   right, fire; 1 = pressed), bit 10 RESTORE
+//   0x60  FLASH_REQ bit 31 = the application waits in an access of its   ro
+//                   flash window, bit 30 = it is a write, bits 11:8 the
+//                   address (Gideon's spi_peripheral_io: 0-3 data, 8 CS
+//                   control), bits 7:0 the byte written
+//   0x64  FLASH_ACK write: ends the access, bits 7:0 = the byte read     wo
 module pynq_mgmt (
     input  wire        clk,
     input  wire        rst_n,
@@ -71,6 +79,14 @@ module pynq_mgmt (
     input  wire        dbg_done_tgl,
     input  wire [31:0] dbg_result,
 
+    // the application's flash window (ultimate_sys xflash_*, same clock)
+    input  wire        fl_read,
+    input  wire        fl_write,
+    input  wire [3:0]  fl_addr,
+    input  wire [7:0]  fl_wdata,
+    output reg  [7:0]  fl_rdata = 8'hFF,
+    output reg         fl_ack = 1'b0,
+
     output reg  [63:0] keys = 64'd0,
     output reg  [10:0] joy = 11'd0
 );
@@ -80,6 +96,10 @@ module pynq_mgmt (
     reg  [31:0] dbg_rdata = 32'd0;
     wire        dbg_done = dbg_done_s[2] != dbg_done_s[1];
     always @(posedge clk) dbg_done_s <= {dbg_done_s[1:0], dbg_done_tgl};
+
+    reg        fl_pend = 1'b0, fl_wr = 1'b0, fl_serve = 1'b0;
+    reg [3:0]  fl_a = 4'd0;
+    reg [7:0]  fl_d = 8'd0;
 
     assign s_bresp = 2'b00;
     assign s_rresp = 2'b00;
@@ -127,6 +147,16 @@ module pynq_mgmt (
         s_arready <= 1'b0;
         pop       <= 1'b0;
         dbg_start <= 1'b0;
+        fl_ack    <= 1'b0;
+        if ((fl_read | fl_write) && !fl_serve) begin
+            fl_rdata <= 8'hFF;
+            fl_ack   <= 1'b1;
+        end else if (fl_read | fl_write) begin
+            fl_pend <= 1'b1;
+            fl_wr   <= fl_write;
+            fl_a    <= fl_addr;
+            fl_d    <= fl_wdata;
+        end
         if (dbg_start) begin
             dbg_busy <= 1'b1;
             dbg_tgl  <= ~dbg_tgl;
@@ -144,7 +174,7 @@ module pynq_mgmt (
             s_wready  <= 1'b1;
             s_bvalid  <= 1'b1;
             case (s_awaddr[7:2])
-                6'h01: cpu_hold <= s_wdata[0];
+                6'h01: begin cpu_hold <= s_wdata[0]; fl_serve <= s_wdata[1]; end
                 6'h02: ram_base <= {s_wdata[31:12], 12'd0};
                 6'h10: begin dbg_addr <= s_wdata[23:0]; dbg_rom <= s_wdata[31]; dbg_inc <= s_wdata[30]; end
                 6'h11: begin dbg_wdata <= s_wdata; dbg_op <= 2'd2; dbg_was4 <= 1'b0; dbg_start <= 1'b1; end
@@ -153,6 +183,7 @@ module pynq_mgmt (
                 6'h14: keys[31:0]  <= s_wdata;
                 6'h15: keys[63:32] <= s_wdata;
                 6'h16: joy <= s_wdata[10:0];
+                6'h19: if (fl_pend) begin fl_rdata <= s_wdata[7:0]; fl_ack <= 1'b1; fl_pend <= 1'b0; end
                 default: ;
             endcase
         end
@@ -169,7 +200,7 @@ module pynq_mgmt (
             s_rvalid <= 1'b1;
             case (raddr[7:2])
                 6'h00: s_rdata <= 32'h43363450;
-                6'h01: s_rdata <= {31'd0, cpu_hold};
+                6'h01: s_rdata <= {30'd0, fl_serve, cpu_hold};
                 6'h02: s_rdata <= ram_base;
                 6'h03: s_rdata <= {29'd0, cpu_in_reset, ovf, mem_err};
                 6'h04: begin
@@ -190,6 +221,7 @@ module pynq_mgmt (
                 6'h14: s_rdata <= keys[31:0];
                 6'h15: s_rdata <= keys[63:32];
                 6'h16: s_rdata <= {21'd0, joy};
+                6'h18: s_rdata <= {fl_pend, fl_wr, 18'd0, fl_a, fl_d};
                 default: s_rdata <= 32'd0;
             endcase
         end
@@ -200,6 +232,8 @@ module pynq_mgmt (
             s_rvalid <= 1'b0;
             rd_wait  <= 2'b00;
             cpu_hold <= 1'b1;
+            fl_serve <= 1'b0;
+            fl_pend  <= 1'b0;
             ram_base <= 32'h1000_0000;
             dbg_busy <= 1'b0;
             keys     <= 64'd0;

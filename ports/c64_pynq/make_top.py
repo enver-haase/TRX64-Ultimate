@@ -300,9 +300,14 @@ cut("    c64u_keyboard kb (.clk(clk50)", ".pause(kb_pause | mc_kb_pause), .parke
 # (software/io/wifi/esp32.h, U64 == 2): bit 4 asks for the download mode, bit 5 holds the module off.
 sub("        .wifi_txd(WIFI_TXD), .wifi_rxd(WIFI_RXD), .wifi_rts(WIFI_RTS), .wifi_cts(WIFI_CTS),\n",
     "        .wifi_txd(WIFI_TXD), .wifi_rxd(WIFI_RXD), .wifi_rts(WIFI_RTS), .wifi_cts(WIFI_CTS),\n"
-    "        .wifi_boot(wifi_boot), .wifi_enable(wifi_off),\n")
+    "        .wifi_boot(wifi_boot), .wifi_enable(wifi_off),\n"
+    "        .xflash_read(fl_read), .xflash_write(fl_write), .xflash_addr(fl_addr), .xflash_wdata(fl_wdata),\n"
+    "        .xflash_rdata(fl_rdata), .xflash_ack(fl_ack),\n")
 sub("    wire [63:0] mx_keys;\n",
     "    wire        wifi_boot, wifi_off;\n"
+    "    wire        fl_read, fl_write, fl_ack;   // the application's flash window, answered by the ARM side\n"
+    "    wire [3:0]  fl_addr;\n"
+    "    wire [7:0]  fl_wdata, fl_rdata;\n"
     "    assign WIFI_EN  = wifi_off  ? 1'b0 : 1'bz;\n"
     "    assign WIFI_IO0 = wifi_boot ? 1'b0 : 1'bz;\n"
     "    wire [63:0] mx_keys;\n")
@@ -377,6 +382,8 @@ sub("    ui_buttons ubtn (.clk(cpu_clk), .tick_1ms(ult_t1k), .pin_n(UI_BUTTON), 
         .mem_wr_ev(app_en & app_rdy & (app_cmd == 3'b000)),
         .dbg_tgl(dbg_cmd_tgl), .dbg_op(dbg_cmd_op), .dbg_addr(dbg_cmd_addr), .dbg_wdata(dbg_cmd_wdata),
         .dbg_rom(dbg_cmd_rom), .dbg_done_tgl(dbg_done_tgl), .dbg_result(dbg_result),
+        .fl_read(fl_read), .fl_write(fl_write), .fl_addr(fl_addr), .fl_wdata(fl_wdata),
+        .fl_rdata(fl_rdata), .fl_ack(fl_ack),
         .keys(mgmt_keys), .joy(mgmt_joy)
     );
     // LD0 the HDMI picture is locked to the VIC, LD1 the RISC-V runs, LD2 drive A's LED, LD3 memory port error

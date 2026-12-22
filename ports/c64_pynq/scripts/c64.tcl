@@ -68,6 +68,8 @@ proc sc2ascii {c} {
 
 connect
 targets -set -nocase -filter {name =~ "*Cortex-A9*#0"}
+# a program on the ARM side (arm/) serves the application; it runs on when this script is done
+set was_running [string match "Running*" [state]]
 catch {stop}
 set id [mrd -force -value $MGMT]
 if {$id != 0x43363450} { error [format "the PL does not answer (ID 0x%08X)" $id] }
@@ -116,3 +118,4 @@ switch -- $cmd {
     }
     default { error "unknown command '$cmd'" }
 }
+if {$was_running} { con }

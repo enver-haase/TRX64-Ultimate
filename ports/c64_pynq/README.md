@@ -12,7 +12,8 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 | console UART on a header | USB serial belongs to the PS | a FIFO read through `pynq_mgmt.v`; also 115200 8N1 on PMODA pin 1 (out), pin 2 (in) |
 | HDMI through GTP transceivers, clock synthesizers | TMDS pairs on the PL, one 125 MHz oscillator | stage B |
 | ESP32 WiFi module on a UART | none | an ESP32 board with Gideon's module firmware on PMODB (wiring below); not yet tried |
-| Ethernet, USB, SD card on the FPGA | all three on the PS | open, see "Open decisions" |
+| configuration flash (W25Q128) on the FPGA | none on the PL; an SD card slot on the PS | the application's flash window goes to the ARM side (`make_sys.py`, `pynq_mgmt.v`), which answers as that chip and keeps its content on the SD card (`arm/flash.c`, `arm/card.c`) |
+| Ethernet, USB on the FPGA | both on the PS | Ethernet: planned through the ARM side; USB: open |
 | C64 keyboard | none | an original C64 keyboard on the Arduino header, scanned by `c64_matrix_kbd.v` (wiring below); the ARM side's key registers stay |
 | joysticks, expansion port, IEC port | none | open |
 
@@ -110,9 +111,27 @@ The board's QSPI flash is read and written over JTAG, with a second small ARM pr
 
 With `BOOT.BIN` in the flash and the boot jumper on QSPI the board starts by itself.
 
-Tried over JTAG: the application runs into its main loop, its console on the serial port; the flash
-answers (S25FL128S) and reads the same twice. Not yet done: `BOOT.BIN` written to the flash, the SD card
-as the application's flash, Ethernet.
+### The application's flash on the SD card
+
+The application keeps its settings and its flash drive (ROMs, cartridges, the web pages) in a 16 MB SPI
+flash. Here every access of its flash window waits in `pynq_mgmt.v` until the ARM program has answered
+it; `arm/flash.c` behaves as Gideon's SPI block with a W25Q128 behind it, on a 16 MB image in the DDR.
+`arm/card.c` reads that image from the SD card at the start and writes changed 4 KB blocks back once the
+application has left the flash alone for a quarter of a second.
+
+The card holds nothing else and has no file system of its own: block 0 names it, the image starts at
+block 2048. A card without the name is never written; without a card, or with another one, the
+application gets an empty flash that forgets at power-off. The content for a new card:
+
+    ports/c64_pynq/scripts/sdimage.py card.img [flash.bin]
+
+Write `card.img` to the card from its first block on. With `CTRL` bit 1 clear (`scripts/start.tcl`) no
+program is asked and the flash window reads as an empty chip at once.
+
+Tried over JTAG: the application runs into its main loop, its console on the serial port; the QSPI flash
+answers (S25FL128S) and reads the same twice; without a card the application finds its flash, formats
+its flash drive and writes its settings into the image. Not yet tried: a card. Not yet done: `BOOT.BIN`
+written to the QSPI flash, Ethernet.
 
 ## The bitstream as a release
 
@@ -133,8 +152,8 @@ publish, push.
 
 ## Open decisions
 
-- Linux on the PS (as a bridge for network, USB keyboard and files) or nothing on the PS.
 - Which application in the end: Gideon's U64-II application, or TRX64's own (`software/trx64u`, built
   against the MultiCore SDK).
-- Storage and network: through the PS, or through modules on the PL headers (RMII PHY, SD card, SPI
-  flash), which Gideon's blocks drive as they are.
+- USB: the PS has the board's one host port; Gideon's USB block wants a PHY on the PL.
+
+Decided: no operating system on the PS, only the program in `arm/`; storage and Ethernet go through it.
