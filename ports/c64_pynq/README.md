@@ -11,7 +11,7 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 | app loaded from the SPI flash | no flash on the PL | the ARM side puts the application into the memory and writes the boot ROM's magic (`pynq_mgmt.v`) |
 | console UART on a header | USB serial belongs to the PS | a FIFO read through `pynq_mgmt.v`; also 115200 8N1 on PMODA pin 1 (out), pin 2 (in) |
 | HDMI through GTP transceivers, clock synthesizers | TMDS pairs on the PL, one 125 MHz oscillator | stage B |
-| ESP32 WiFi module on a UART | none | the four UART lines on PMODB (pin 1 `WIFI_TXD`, 2 `WIFI_RXD`, 3 `WIFI_RTS`, 4 `WIFI_CTS`, 3.3 V) for an ESP32 board with Gideon's module firmware; not yet tried |
+| ESP32 WiFi module on a UART | none | an ESP32 board with Gideon's module firmware on PMODB (wiring below); not yet tried |
 | Ethernet, USB, SD card on the FPGA | all three on the PS | open, see "Open decisions" |
 | C64 keyboard | none | an original C64 keyboard on the Arduino header, scanned by `c64_matrix_kbd.v` (wiring below); the ARM side's key registers stay |
 | joysticks, expansion port, IEC port | none | open |
@@ -33,8 +33,8 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 
 ## Build and start
 
-    vivado -mode batch -nojournal -nolog -source designs/c64_pynq/build.tcl
-    xsdb designs/c64_pynq/scripts/start.tcl <ultimate.bin> [seconds]
+    vivado -mode batch -nojournal -nolog -source ports/c64_pynq/build.tcl
+    xsdb ports/c64_pynq/scripts/start.tcl <ultimate.bin> [seconds]
 
 The build (Vivado 2024.1) leaves `build/c64_pynq.bit` and `build/ps7_init.tcl`.
 `start.tcl` needs no Linux and no SD card on the board: it resets the PS over JTAG, loads the bitstream,
@@ -44,8 +44,8 @@ its console for the given seconds. `xsdb .../start.tcl - 10` only prints the con
 Stage B: 26,776 LUTs (50 %), 63.5 block RAM tiles (45 %); timing met (worst setup slack 0.071 ns). `c64_core` is synthesized out of context and cached, which takes 8.5 of the build's 23 minutes
 the first time. `vivado` and `xsdb` are in `/tools/Xilinx/Vivado/2024.1/bin`.
 
-    xsdb designs/c64_pynq/scripts/c64.tcl roms <kernal> <basic> <chargen>
-    xsdb designs/c64_pynq/scripts/c64.tcl screen
+    xsdb ports/c64_pynq/scripts/c64.tcl roms <kernal> <basic> <chargen>
+    xsdb ports/c64_pynq/scripts/c64.tcl screen
 
 ## An original C64 keyboard
 
@@ -75,14 +75,19 @@ the FPGA sends goes to the module's receiver.
 | 3 | `WIFI_RTS` (out) | GPIO35 (CTS) | GPIO16 (CTS) |
 | 4 | `WIFI_CTS` (in) | GPIO32 (RTS) | GPIO15 (RTS) |
 | 5 | ground | GND | GND |
+| 7 | `WIFI_EN` (pulled low or released) | EN | EN (RST) |
+| 8 | `WIFI_IO0` (pulled low or released) | GPIO0 | GPIO0 |
 
-The module is powered from its own USB socket; PMODB pin 6 (3.3 V) stays open then. The GPIO numbers
-are those of the firmware's `main/pinout.h`. Not yet tried with a module.
+Pins 7 and 8 let the application reset the module and put it into its download mode, which it does when
+it looks for the module and when it writes the module's firmware; `make_sys.py` brings the two lines out of
+`ultimate_sys.vhd`, where c64_basic leaves them open. The module is powered from its own USB socket; PMODB
+pin 6 (3.3 V) stays open then. The GPIO numbers are those of the firmware's `main/pinout.h`. Not yet tried
+with a module.
 
 ## The bitstream as a release
 
-    designs/c64_pynq/ci/key.sh
-    designs/c64_pynq/ci/publish.sh <owner/repository> [board-report.txt]
+    ports/c64_pynq/ci/key.sh
+    ports/c64_pynq/ci/publish.sh <owner/repository> [board-report.txt]
 
 `key.sh` prints the entry name of the tree, `pynq-<key>`: a hash over the files the build reads.
 `publish.sh` puts `build/c64_pynq.bit` with `ps7_init.tcl`, the reports and checksums into a

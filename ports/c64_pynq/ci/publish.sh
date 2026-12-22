@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Publishes the bitstream that designs/c64_pynq/build.tcl left in build/ as a
+# Publishes the bitstream that ports/c64_pynq/build.tcl left in build/ as a
 # pre-release of the repository given, named after the tree's key (key.sh):
 # the builder's side of the check in .github/workflows/pynq.yml.
-#   designs/c64_pynq/ci/publish.sh <owner/repository> [board-report.txt]
+#   ports/c64_pynq/ci/publish.sh <owner/repository> [board-report.txt]
 # Assets: c64_pynq.bit, ps7_init.tcl (scripts/start.tcl needs both), wns.txt
 # (worst setup slack in ns), key, from (the commit), utilization.rpt,
 # timing.rpt.gz, board.txt (what was seen on the board, if given), SHA256SUMS.
@@ -20,7 +20,7 @@ git -C "$root" diff --quiet --cached || { echo "publish.sh: staged changes are n
 sha="$(git -C "$root" rev-parse HEAD)"
 bit="$build/c64_pynq.bit"
 [ -s "$bit" ] || { echo "publish.sh: no $bit" >&2; exit 1; }
-newer="$(cd "$root" && find designs/c64_pynq designs/c64_basic -maxdepth 1 -type f \( -name '*.v' -o -name '*.vhd' -o -name '*.tcl' -o -name '*.xdc' -o -name '*.py' \) -newer "$bit" | head -3)"
+newer="$(cd "$root" && find ports/c64_pynq designs/c64_basic -maxdepth 1 -type f \( -name '*.v' -o -name '*.vhd' -o -name '*.tcl' -o -name '*.xdc' -o -name '*.py' \) -newer "$bit" | head -3)"
 [ -z "$newer" ] || { echo "publish.sh: the bitstream is older than: $newer" >&2; exit 1; }
 wns="$(sed -n 's/^=== WNS \(-\{0,1\}[0-9.]*\) ns$/\1/p' "$build/vivado.log" | tail -1)"
 [ -n "$wns" ] || { echo "publish.sh: no WNS line in $build/vivado.log" >&2; exit 1; }
@@ -35,6 +35,6 @@ echo "$sha" > "$out/from"
 [ -z "$board" ] || cp "$board" "$out/board.txt"
 (cd "$out" && sha256sum -- * > SHA256SUMS)
 gh release create "$entry" -R "$repo" --prerelease --latest=false --target "$(gh repo view "$repo" --json defaultBranchRef --jq .defaultBranchRef.name)" \
-  --title "$entry" --notes "PYNQ-Z2 bitstream of designs/c64_pynq, built from commit $sha with Vivado 2024.1. Worst setup slack $wns ns." \
+  --title "$entry" --notes "PYNQ-Z2 bitstream of ports/c64_pynq, built from commit $sha with Vivado 2024.1. Worst setup slack $wns ns." \
   "$out"/*
 echo "published $entry in $repo"

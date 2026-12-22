@@ -79,6 +79,7 @@ cut("module top #(", '`include "hdmi_modes.vh"', '''module pynq_top (
     input  wire        uart_rxd,
     output wire        WIFI_TXD, WIFI_RTS,  // the ESP32 WiFi module's UART (PMODB)
     input  wire        WIFI_RXD, WIFI_CTS,
+    inout  wire        WIFI_EN, WIFI_IO0,   // the module's reset and boot pins, pulled low or released
     inout  wire [7:0]  kb_col,              // an original C64 keyboard on the Arduino header (c64_matrix_kbd.v, pins.xdc)
     input  wire [7:0]  kb_row,
     input  wire        kb_restore_n
@@ -295,6 +296,16 @@ cut("    c64u_keyboard kb (.clk(clk50)", ".pause(kb_pause | mc_kb_pause), .parke
     assign kb_sda_low = 1'b0;
     assign kb_parked  = 1'b1;
 ''')
+# the WiFi module's control lines (make_sys.py brings them out of ultimate_sys). The U64-II application's modes
+# (software/io/wifi/esp32.h, U64 == 2): bit 4 asks for the download mode, bit 5 holds the module off.
+sub("        .wifi_txd(WIFI_TXD), .wifi_rxd(WIFI_RXD), .wifi_rts(WIFI_RTS), .wifi_cts(WIFI_CTS),\n",
+    "        .wifi_txd(WIFI_TXD), .wifi_rxd(WIFI_RXD), .wifi_rts(WIFI_RTS), .wifi_cts(WIFI_CTS),\n"
+    "        .wifi_boot(wifi_boot), .wifi_enable(wifi_off),\n")
+sub("    wire [63:0] mx_keys;\n",
+    "    wire        wifi_boot, wifi_off;\n"
+    "    assign WIFI_EN  = wifi_off  ? 1'b0 : 1'bz;\n"
+    "    assign WIFI_IO0 = wifi_boot ? 1'b0 : 1'bz;\n"
+    "    wire [63:0] mx_keys;\n")
 sub("    OBUFT b_pdis (.O(PADDLE_DIS), .I(pdis_o), .T(~pdis_en));\n", "")
 sub("    OBUFT b_padj (.O(PADDLE_ADJ), .I(padj_o), .T(~padj_en));\n", "")
 

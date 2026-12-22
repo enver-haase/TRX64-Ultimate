@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The PYNQ-Z2 port (designs/c64_pynq): what can be checked without Vivado, and
+# The PYNQ-Z2 port (ports/c64_pynq): what can be checked without Vivado, and
 # that the builder has published this tree's bitstream with its timing met.
 # The bitstream is built on the builder's machine and published by
-# designs/c64_pynq/ci/publish.sh as the pre-release pynq-<key> of this
+# ports/c64_pynq/ci/publish.sh as the pre-release pynq-<key> of this
 # repository; nothing here runs on that machine.
 name: PYNQ-Z2
 
@@ -21,22 +21,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Top level from c64_basic's top.v
-        run: python3 designs/c64_pynq/make_top.py designs/c64_basic/top.v "$RUNNER_TEMP/pynq_top.v"
+        run: |
+          python3 ports/c64_pynq/make_top.py designs/c64_basic/top.v "$RUNNER_TEMP/pynq_top.v"
+          python3 ports/c64_pynq/make_sys.py designs/c64_basic/ultimate_sys.vhd "$RUNNER_TEMP/ultimate_sys.vhd"
       - name: Verilog syntax
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq yosys
-          for f in designs/c64_pynq/*.v "$RUNNER_TEMP/pynq_top.v"; do
+          for f in ports/c64_pynq/*.v "$RUNNER_TEMP/pynq_top.v"; do
             echo "== $f"
             yosys -q -p "read_verilog -sv -defer -I designs/c64_basic $f"
           done
       - name: Scripts
-        run: bash -n designs/c64_pynq/ci/key.sh && bash -n designs/c64_pynq/ci/publish.sh
+        run: bash -n ports/c64_pynq/ci/key.sh && bash -n ports/c64_pynq/ci/publish.sh
       - name: Bitstream entry of this tree
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          entry="$(designs/c64_pynq/ci/key.sh)"
+          entry="$(ports/c64_pynq/ci/key.sh)"
           echo "entry: $entry"
           mkdir "$RUNNER_TEMP/entry"
           if ! gh release download "$entry" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/entry"; then

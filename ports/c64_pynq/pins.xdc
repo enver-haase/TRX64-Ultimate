@@ -34,6 +34,9 @@ set_property -dict {PACKAGE_PIN W14 IOSTANDARD LVCMOS33} [get_ports WIFI_TXD]
 set_property -dict {PACKAGE_PIN Y14 IOSTANDARD LVCMOS33 PULLUP true} [get_ports WIFI_RXD]
 set_property -dict {PACKAGE_PIN T11 IOSTANDARD LVCMOS33} [get_ports WIFI_RTS]
 set_property -dict {PACKAGE_PIN T10 IOSTANDARD LVCMOS33 PULLUP true} [get_ports WIFI_CTS]
+# pin 7 (JB3_P) the module's EN, pin 8 (JB3_N) its GPIO0: pulled low or released (the module has the pull-ups)
+set_property -dict {PACKAGE_PIN V16 IOSTANDARD LVCMOS33} [get_ports WIFI_EN]
+set_property -dict {PACKAGE_PIN W16 IOSTANDARD LVCMOS33} [get_ports WIFI_IO0]
 
 # an original C64 keyboard on the Arduino header (c64_matrix_kbd.v), 3.3 V, all lines pulled up.
 # kb_row[r] = port B bit r on D0-D7, kb_col[c] = port A bit c on D8, D9, D11, D12, D13, D10, SCL, SDA
@@ -60,7 +63,7 @@ set_property PACKAGE_PIN V6  [get_ports kb_restore_n]
 set_property IOSTANDARD LVCMOS33 [get_ports {kb_row[*] kb_col[*] kb_restore_n}]
 set_property PULLUP true [get_ports {kb_row[*] kb_col[*] kb_restore_n}]
 
-set_false_path -to [get_ports {led[*] uart_txd WIFI_TXD WIFI_RTS kb_col[*]}]
+set_false_path -to [get_ports {led[*] uart_txd WIFI_TXD WIFI_RTS WIFI_EN WIFI_IO0 kb_col[*]}]
 set_false_path -from [get_ports {uart_rxd hdmi_hpd btn[*] WIFI_RXD WIFI_CTS kb_row[*] kb_col[*] kb_restore_n}]
 
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]

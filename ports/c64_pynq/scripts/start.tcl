@@ -4,7 +4,7 @@
 # level shifters to the PL), puts the Ultimate application into the DDR where
 # the RISC-V expects it, releases the RISC-V and prints its console.
 #
-#   xsdb designs/c64_pynq/scripts/start.tcl <ultimate.bin> [seconds] [build dir]
+#   xsdb ports/c64_pynq/scripts/start.tcl <ultimate.bin> [seconds] [build dir]
 #
 # ultimate.bin: the application as a flat binary for address 0x30000
 # (1541ultimate target/u64ii/riscv/ultimate/result/ultimate.bin).

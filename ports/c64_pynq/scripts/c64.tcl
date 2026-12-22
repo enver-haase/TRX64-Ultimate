@@ -3,7 +3,7 @@
 # side's debug port (pynq_mgmt.v 0x40-0x58, pynq_dbg.v). The design must be
 # running (scripts/start.tcl).
 #
-#   xsdb designs/c64_pynq/scripts/c64.tcl <command> [arguments]
+#   xsdb ports/c64_pynq/scripts/c64.tcl <command> [arguments]
 #
 #   roms <kernal> <basic> <chargen>   write the three ROM files into the C64's
 #                                     ROM block and reset the C64
