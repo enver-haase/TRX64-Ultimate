@@ -19,7 +19,7 @@ jobs:
     name: Top level, syntax, bitstream entry
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
       - name: Top level from c64_basic's top.v
         run: |
           python3 ports/c64_pynq/make_top.py designs/c64_basic/top.v "$RUNNER_TEMP/pynq_top.v"

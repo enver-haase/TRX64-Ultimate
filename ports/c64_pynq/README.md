@@ -84,6 +84,27 @@ it looks for the module and when it writes the module's firmware; `make_sys.py` 
 pin 6 (3.3 V) stays open then. The GPIO numbers are those of the firmware's `main/pinout.h`. Not yet tried
 with a module.
 
+## The ARM side
+
+Nothing runs on the ARM cores but the program in `arm/`, without an operating system. It starts the
+RISC-V (what `scripts/start.tcl` does over JTAG) and passes the application's console to the PS UART,
+which is the board's USB serial port (115200 baud).
+
+    ports/c64_pynq/arm/build.sh                  # boot loader and program, into build/sw
+    ports/c64_pynq/arm/boot.sh <ultimate.bin>    # build/BOOT.BIN
+    xsdb ports/c64_pynq/scripts/arm.tcl <ultimate.bin>
+
+`build.sh` needs `arm-none-eabi-gcc` beside Vivado; Vitis is not needed. It takes the hardware
+description from the project of the last bitstream build, lets `xsdb` generate Xilinx's first-stage boot
+loader and the board support package from it, and fetches the one driver Vivado does not ship (the
+Cortex-A9's) from Xilinx's embeddedsw at the release's tag. `boot.sh` puts boot loader, bitstream,
+program and the Ultimate application into one `BOOT.BIN` for the board's QSPI flash; the boot loader
+places the application at 0x30000 of the RISC-V's memory. `scripts/arm.tcl` starts the same parts over
+JTAG.
+
+Tried over JTAG: the application runs into its main loop, its console on the serial port. Not yet done:
+`BOOT.BIN` in the flash, the SD card as the application's flash, Ethernet.
+
 ## The bitstream as a release
 
     ports/c64_pynq/ci/key.sh

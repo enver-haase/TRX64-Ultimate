@@ -10,7 +10,7 @@ set -euo pipefail
 root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 specs=(ports/c64_pynq designs constraints cores vendor/gideon tools/vivado_lib.tcl tools/vendor_gideon.sh tools/patches/gideon
   ':(exclude)designs/*/sim/**' ':(exclude)designs/*/build/**' ':(exclude)ports/*/build/**' ':(exclude)*.md'
-  ':(exclude)ports/c64_pynq/scripts/**' ':(exclude)ports/c64_pynq/ci/**')
+  ':(exclude)ports/c64_pynq/scripts/**' ':(exclude)ports/c64_pynq/ci/**' ':(exclude)ports/c64_pynq/arm/**')
 if [ "${1:-}" = "--clean" ]; then
   git -C "$root" diff --quiet -- "${specs[@]}" || { echo "key.sh: hashed files differ from the index (commit or stage them first)" >&2; exit 1; }
 fi
