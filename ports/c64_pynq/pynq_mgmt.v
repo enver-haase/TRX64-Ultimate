@@ -39,6 +39,7 @@
 //                   address (Gideon's spi_peripheral_io: 0-3 data, 8 CS
 //                   control), bits 7:0 the byte written
 //   0x64  FLASH_ACK write: ends the access, bits 7:0 = the byte read     wo
+//   0x80..0x9C  Ethernet, see pynq_eth.v
 module pynq_mgmt (
     input  wire        clk,
     input  wire        rst_n,
@@ -86,6 +87,14 @@ module pynq_mgmt (
     input  wire [7:0]  fl_wdata,
     output reg  [7:0]  fl_rdata = 8'hFF,
     output reg         fl_ack = 1'b0,
+
+    // pynq_eth.v's registers
+    output reg         x_wr = 1'b0,
+    output reg  [2:0]  x_waddr = 3'd0,
+    output reg  [31:0] x_wdata = 32'd0,
+    output reg         x_rd = 1'b0,
+    output wire [2:0]  x_raddr,
+    input  wire [31:0] x_rdata,
 
     output reg  [63:0] keys = 64'd0,
     output reg  [10:0] joy = 11'd0
@@ -140,6 +149,7 @@ module pynq_mgmt (
     // clocks after its address was taken, and a pop is over before the next.
     reg [1:0]  rd_wait = 2'b00;
     reg [11:0] raddr;
+    assign x_raddr = raddr[4:2];
 
     always @(posedge clk) begin
         s_awready <= 1'b0;
@@ -148,6 +158,8 @@ module pynq_mgmt (
         pop       <= 1'b0;
         dbg_start <= 1'b0;
         fl_ack    <= 1'b0;
+        x_wr      <= 1'b0;
+        x_rd      <= 1'b0;
         if ((fl_read | fl_write) && !fl_serve) begin
             fl_rdata <= 8'hFF;
             fl_ack   <= 1'b1;
@@ -173,6 +185,9 @@ module pynq_mgmt (
             s_awready <= 1'b1;
             s_wready  <= 1'b1;
             s_bvalid  <= 1'b1;
+            if (s_awaddr[7:5] == 3'b100) begin
+                x_wr <= 1'b1; x_waddr <= s_awaddr[4:2]; x_wdata <= s_wdata;
+            end
             case (s_awaddr[7:2])
                 6'h01: begin cpu_hold <= s_wdata[0]; fl_serve <= s_wdata[1]; end
                 6'h02: ram_base <= {s_wdata[31:12], 12'd0};
@@ -222,6 +237,7 @@ module pynq_mgmt (
                 6'h15: s_rdata <= keys[63:32];
                 6'h16: s_rdata <= {21'd0, joy};
                 6'h18: s_rdata <= {fl_pend, fl_wr, 18'd0, fl_a, fl_d};
+                6'h20, 6'h21, 6'h22, 6'h23, 6'h24, 6'h25, 6'h26, 6'h27: begin s_rdata <= x_rdata; x_rd <= 1'b1; end
                 default: s_rdata <= 32'd0;
             endcase
         end

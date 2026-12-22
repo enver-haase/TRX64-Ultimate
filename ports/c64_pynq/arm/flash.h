@@ -17,4 +17,8 @@ int  flash_poll(void);                  // serves one access of the application;
 // card.c: the SD card that keeps the image
 int  card_init(void);                   // 1: a card of ours is there and its image is in flash_image
 void card_poll(void);                   // writes changed blocks back, a little at a time
+
+// eth.c: frames between the application's MAC and the board's Ethernet
+void eth_init(void);
+void eth_poll(void);
 #endif

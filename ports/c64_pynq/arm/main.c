@@ -3,7 +3,8 @@
 // loader has configured the FPGA and put the Ultimate application into the
 // RISC-V's memory (128 MB of the DDR at RAM); this program starts the RISC-V
 // and then serves it: its console goes out on the PS UART, and its flash is
-// here (flash.c) with the SD card behind it (card.c).
+// here (flash.c) with the SD card behind it (card.c), and its Ethernet frames
+// pass through the PS's MAC (eth.c).
 #include <stdint.h>
 #include "xil_io.h"
 #include "xil_cache.h"
@@ -30,6 +31,7 @@ int main(void)
     Xil_Out32(MGMT + MGMT_CTRL, 3);
     card_init();
     flash_init();
+    eth_init();
     Xil_Out32(MGMT + MGMT_RAMBASE, RAM);
     // the application's start: the RISC-V's boot code reads address and magic here
     Xil_Out32(RAM + 0xFFF8, APP_OFFSET);
@@ -43,7 +45,9 @@ int main(void)
         uint32_t w = Xil_In32(MGMT + MGMT_CONSOLE);
         if (w & 0x80000000u)
             outbyte((char)(w & 0xFF));
-        else
+        else {
             card_poll();
+            eth_poll();
+        }
     }
 }

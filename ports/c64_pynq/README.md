@@ -13,7 +13,8 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 | HDMI through GTP transceivers, clock synthesizers | TMDS pairs on the PL, one 125 MHz oscillator | stage B |
 | ESP32 WiFi module on a UART | none | an ESP32 board with Gideon's module firmware on PMODB (wiring below); not yet tried |
 | configuration flash (W25Q128) on the FPGA | none on the PL; an SD card slot on the PS | the application's flash window goes to the ARM side (`make_sys.py`, `pynq_mgmt.v`), which answers as that chip and keeps its content on the SD card (`arm/flash.c`, `arm/card.c`) |
-| Ethernet, USB on the FPGA | both on the PS | Ethernet: planned through the ARM side; USB: open |
+| Ethernet PHY (RMII) on the FPGA | a gigabit PHY on the PS's MAC | the application's MAC stays; `pynq_eth.v` takes the place of the RMII transceiver and of the PHY on the MDIO lines, the ARM side passes the frames to and from the PS's MAC (`arm/eth.c`) |
+| USB on the FPGA | one host port on the PS | open |
 | C64 keyboard | none | an original C64 keyboard on the Arduino header, scanned by `c64_matrix_kbd.v` (wiring below); the ARM side's key registers stay |
 | joysticks, expansion port, IEC port | none | open |
 
@@ -21,7 +22,7 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 
 - **A: the application side.** Gideon's RISC-V with `ultimate_sys.vhd` unchanged at 100 MHz (FCLK0), its
   memory in the PS DDR, the C64 side answered by stubs (`docs/ultimate-app-hw-spec.md` 6.1). Capability
-  word `0x24640202` (c64_basic's without Ethernet and USB).
+  word `0x25640202` (c64_basic's without USB).
   Passed on the board: the unmodified U64-II application of Gideon's repository (commit `a01c04e8`)
   runs through its init functions into the main loop; no error on the memory port.
 - **B: the C64.** `c64_core` (icepi), the serial bus to drive A, DMA and ROM load, cartridge and REU
@@ -128,10 +129,23 @@ application gets an empty flash that forgets at power-off. The content for a new
 Write `card.img` to the card from its first block on. With `CTRL` bit 1 clear (`scripts/start.tcl`) no
 program is asked and the flash window reads as an empty chip at once.
 
+### Ethernet
+
+The application keeps its own MAC and network stack. Where c64_basic has the RMII transceiver, `pynq_eth.v`
+holds a frame the application sends until the ARM program has fetched it, and plays a frame the ARM
+program brings to the MAC as the transceiver would. `arm/eth.c` moves the frames to and from the PS's
+MAC (GEM0, every frame taken, polled, no interrupts); the application's MAC does the filtering. On its
+MDIO lines the application meets a PHY in `pynq_eth.v` with the identifier its driver looks for and one
+live bit: the link, which `arm/eth.c` copies from the board's PHY four times a second. So the
+application's network comes up when a cable with a partner is plugged in, and goes down when it is
+pulled. Speed and duplex follow what the board's PHY has negotiated.
+
 Tried over JTAG: the application runs into its main loop, its console on the serial port; the QSPI flash
 answers (S25FL128S) and reads the same twice; without a card the application finds its flash, formats
-its flash drive and writes its settings into the image. Not yet tried: a card. Not yet done: `BOOT.BIN`
-written to the QSPI flash, Ethernet.
+its flash drive and writes its settings into the image; without a cable the application finds its PHY and
+sees no link; with the PS's MAC looping back (`eth_selftest` in `arm/eth.c`) it sees the link, and every
+frame it sends comes back to it with a good checksum. Not yet tried: a card, a cable. Not yet done:
+`BOOT.BIN` written to the QSPI flash.
 
 ## The bitstream as a release
 

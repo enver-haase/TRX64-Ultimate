@@ -270,12 +270,24 @@ cut("    usb_phy usb (", "        .ctl(usb_ctl), .khz(usb_khz), .dir_edges(usb_d
     assign usb_dir_edges = 16'd0;
 ''')
 sub("    ICAPE2 #(.ICAP_WIDTH(\"X32\")) icap_i0 (.CLK(cpu_clk), .CSIB(~icap_we), .RDWRB(1'b0), .I(icap_i), .O());\n", "")
-# capability word: no Ethernet (bit 24), no USB (bit 23)
-sub("28'h5E40202", "28'h4640202")
+# capability word: no USB (bit 23)
+sub("28'h5E40202", "28'h5640202")
 
-# ---- MDIO, I2C: buses with nobody on them ----------------------------------------------
-sub("    IOBUF b_mdio (.IO(MDIO_DATA), .I(1'b0), .T(mdio_ovr[31] ? mdio_ovr[1] : mdio_out), .O(mdio_in));\n",
-    "    assign mdio_in = 1'b1;\n")
+# ---- Ethernet: frames and the PHY's link bit through the ARM side (pynq_eth.v) ------------
+sub("    IOBUF b_mdio (.IO(MDIO_DATA), .I(1'b0), .T(mdio_ovr[31] ? mdio_ovr[1] : mdio_out), .O(mdio_in));\n", "")
+cut("    rmii_transceiver rmii (", "        .ten_meg_mode(1'b0)\n    );\n",
+    '''    wire        ex_wr, ex_rd;
+    wire [2:0]  ex_waddr, ex_raddr;
+    wire [31:0] ex_wdata, ex_rdata;
+    pynq_eth eth (
+        .clk(cpu_clk), .rst_n(ps_rst_n),
+        .x_wr(ex_wr), .x_waddr(ex_waddr), .x_wdata(ex_wdata), .x_rd(ex_rd), .x_raddr(ex_raddr), .x_rdata(ex_rdata),
+        .clk50(clk50), .eth_rst(eth_rst),
+        .tx_data(x_data), .tx_eof(x_eof), .tx_valid(x_valid), .tx_ready(x_ready),
+        .rx_data(erx_data), .rx_sof(erx_sof), .rx_eof(erx_eof), .rx_valid(erx_valid),
+        .mdc(app_mdc), .mdio_o(mdio_out), .mdio_i(mdio_in)
+    );
+''')
 cut("    cdce_mode i2c (.clk(clk50)", ".sda_low(sda_low), .done(i2c_done), .mode(vm_mode));\n",
     '''    assign scl_low  = 1'b0;
     assign sda_low  = 1'b0;
@@ -384,6 +396,7 @@ sub("    ui_buttons ubtn (.clk(cpu_clk), .tick_1ms(ult_t1k), .pin_n(UI_BUTTON), 
         .dbg_rom(dbg_cmd_rom), .dbg_done_tgl(dbg_done_tgl), .dbg_result(dbg_result),
         .fl_read(fl_read), .fl_write(fl_write), .fl_addr(fl_addr), .fl_wdata(fl_wdata),
         .fl_rdata(fl_rdata), .fl_ack(fl_ack),
+        .x_wr(ex_wr), .x_waddr(ex_waddr), .x_wdata(ex_wdata), .x_rd(ex_rd), .x_raddr(ex_raddr), .x_rdata(ex_rdata),
         .keys(mgmt_keys), .joy(mgmt_joy)
     );
     // LD0 the HDMI picture is locked to the VIC, LD1 the RISC-V runs, LD2 drive A's LED, LD3 memory port error
