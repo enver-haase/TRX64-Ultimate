@@ -32,7 +32,7 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
   `READY.`, and a key pressed through the matrix registers (`c64.tcl key 1 2`) appears as `A`.
   On HDMI (23-Dec-2026): picture and sound in the System Modes PAL (576p50; a game with its music and
   samples) and NTSC (640x480 at 60 Hz). The pixel clock's MMCM is set for the mode's family through its
-  DRP (`pynq_pix_drp.v`; the words come from `pix_drp_gen.v`).
+  DRP (`pynq_pix_drp.v`; the words come from `scripts/pix_drp_gen.v`).
   DMA load (23-Dec-2026): a program sent to the REST interface's `run_prg` starts. Gideon's application
   writes no cartridge descriptor; `pynq_cart_desc.v` takes the one of `tools/gen_cart_descriptors.py`
   for the application's cartridge type.

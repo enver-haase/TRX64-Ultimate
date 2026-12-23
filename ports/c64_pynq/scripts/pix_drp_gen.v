@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Prints the MMCM DRP words of ports/c64_pynq/pynq_pix_drp.v from AMD's XAPP888
 // functions, which are not ours and stay in the Vivado installation:
-//   iverilog -g2012 -I <Vivado>/data/ip/xilinx/clk_wiz_v6_0 -o gen ports/c64_pynq/pix_drp_gen.v && vvp gen
+//   iverilog -g2012 -I <Vivado>/data/ip/xilinx/clk_wiz_v6_0 -o gen ports/c64_pynq/scripts/pix_drp_gen.v && vvp gen
+// (or Vivado's own xvlog -sv -i <that folder>, xelab, xsim -R)
 // One line per register: family, DRP address, mask of the bits kept (XAPP888's), value.
 // Both settings are integer ones (D = 1): no fractional divider, so the registers
 // the fractional outputs share with CLKOUT5 and CLKOUT6 stay as they are.
