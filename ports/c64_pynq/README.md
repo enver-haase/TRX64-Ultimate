@@ -30,7 +30,12 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
   On the board (22-Dec-2026): the application starts the C64 with its built-in KERNAL (welcome text on
   the C64's screen); with the three original ROMs written by `scripts/c64.tcl roms` the C64 comes up to
   `READY.`, and a key pressed through the matrix registers (`c64.tcl key 1 2`) appears as `A`.
-  Not yet checked: picture and sound on HDMI, drive A on the serial bus, DMA load, REU.
+  On HDMI (23-Dec-2026): picture and sound in the System Mode PAL (a game with its music and samples).
+  The HDMI output is the 576p50 row only: in the System Mode NTSC, the application's default, the picture rolls.
+  DMA load does not work: the application's boot cartridge never answers.
+  Drive A on the serial bus (23-Dec-2026): a D64 mounted through the REST interface, its directory loaded
+  and listed on the C64. The drive needs its ROM as `/Flash/roms/1541.rom`.
+  Not yet checked: REU.
 - **C: the outside world.** Storage for disk images, network, keyboard.
 
 ## Build and start
@@ -144,7 +149,10 @@ Tried over JTAG: the application runs into its main loop, its console on the ser
 answers (S25FL128S) and reads the same twice; without a card the application finds its flash, formats
 its flash drive and writes its settings into the image; without a cable the application finds its PHY and
 sees no link; with the PS's MAC looping back (`eth_selftest` in `arm/eth.c`) it sees the link, and every
-frame it sends comes back to it with a good checksum. Not yet tried: a card, a cable. Not yet done:
+frame it sends comes back to it with a good checksum. With a cable (23-Dec-2026): the application gets its address from the DHCP server, answers 300 of 300
+pings of 1400 bytes (25 ms on average: the ARM program polls) and serves its REST interface, FTP and Telnet.
+With a card (23-Dec-2026): the settings saved by the application and the ROM files on its flash drive
+are there again after a restart. Not yet done:
 `BOOT.BIN` written to the QSPI flash.
 
 ## The bitstream as a release

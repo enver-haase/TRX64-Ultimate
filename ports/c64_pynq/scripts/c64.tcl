@@ -12,6 +12,8 @@
 #   peek <addr> [count]               bytes of the C64's RAM
 #   reg <n>                           register n of c64_basic's debug map (0x100000 + n)
 #   key <col> <row> [ms]              press a key of the matrix (default 100 ms)
+#   load <file.prg>                   write a program into the C64 RAM at its load address
+#   type <text>                       type up to ten characters (keyboard buffer; \r = RETURN)
 #   leds                              mgmt status
 
 set MGMT 0x43C00000
@@ -113,9 +115,36 @@ switch -- $cmd {
         mwr -force [mg 0x50] 0
         mwr -force [mg 0x54] 0
     }
+    load {
+        # a .prg into the C64s RAM at its load address, BASICs end pointers behind it
+        set fh [open [lindex $argv 1] rb]; set data [read $fh]; close $fh
+        binary scan $data su start
+        set body [string range $data 2 end]
+        set end [expr {$start + [string length $body]}]
+        append body [binary format x3]
+        binary scan $body iu* words
+        mwr -force [mg 0x40] [expr {0x40000000 | $start}]
+        foreach w $words { mwr -force [mg 0x4C] $w }
+        dbg_wait
+        foreach a {0x2D 0x2F 0x31} { dbg_wr $a [expr {$end & 0xFF}]; dbg_wr [expr {$a + 1}] [expr {$end >> 8}] }
+        puts [format "%s -> %04X-%04X" [lindex $argv 1] $start [expr {$end - 1}]]
+    }
+    type {
+        # up to ten characters into the keyboard buffer of the KERNAL ($0277, count in $C6); \r is RETURN
+        set txt [string toupper [subst -nocommands -novariables [lindex $argv 1]]]
+        if {[string length $txt] > 10} { error "at most ten characters" }
+        set i 0
+        foreach c [split $txt ""] { scan $c %c v; dbg_wr [expr {0x277 + $i}] $v; incr i }
+        dbg_wr 0xC6 $i
+    }
     leds {
         puts [format "status 0x%08X, PC 0x%08X" [mrd -force -value [mg 0x0C]] [mrd -force -value [mg 0x20]]]
     }
     default { error "unknown command '$cmd'" }
 }
-if {$was_running} { con }
+if {$was_running} {
+    # xsdb must not leave before the core runs again: without the wait the program stays stopped now and then
+    con
+    for {set i 0} {$i < 50 && ![string match "Running*" [state]]} {incr i} { after 20 }
+    if {![string match "Running*" [state]]} { error "the ARM program did not start again" }
+}
