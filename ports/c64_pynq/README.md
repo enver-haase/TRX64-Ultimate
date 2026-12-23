@@ -95,14 +95,20 @@ it looks for the module and when it writes the module's firmware; `make_sys.py` 
 `ultimate_sys.vhd`, where c64_basic leaves them open. The module is powered from its own USB socket; PMODB
 pin 6 (3.3 V) stays open then. The GPIO numbers are those of the firmware's `main/pinout.h`.
 
-The U64-II application talks to the module at 5 Mbit/s (`software/io/wifi/wifi_cmd.cc`), while `raw_u64`
-starts at 6,666,667 bit/s: build it with `UART_BAUDRATE_INIT` set to 5000000 in `main/my_uart.h`, or the
-application gets no reply. A 30-pin ESP32 DevKit has no GPIO0 pin, pin 8 stays open there; the firmware is
-then written over the board's USB socket, with the wires to RX0 and EN taken off. Tried on 23-Dec-2026 with
-an ESP32-D0WDQ6 DevKit: the console shows `Identify: ESP32 WiFi Bridge V1.5`, the module joins a network
-from the menu and the board answers ping and the REST interface on its WiFi address. At every start the
-application shows `Low input voltage.` once: it asks the module for the board voltages of an Ultimate 64
-Elite II, which `raw_u64` does not report.
+The firmware needs two changes for this port, both in `esp32/raw_u64.patch` (apply it in Gideon's
+repository, then build `software/wifi/raw_u64` with ESP-IDF 5.3.1):
+
+- The U64-II application talks to the module at 5 Mbit/s (`software/io/wifi/wifi_cmd.cc`), while `raw_u64`
+  starts at 6,666,667 bit/s; without the change the application gets no reply.
+- Once the module is identified, the application asks it for the board voltages of an Ultimate 64 Elite II
+  and shows `Low input voltage.` below 8.5 V. The module has no such sensing here, so it reports the nominal
+  values (12 V, 5 V, 3.3 V, 1.8 V, 1.0 V).
+
+A 30-pin ESP32 DevKit has no GPIO0 pin, pin 8 stays open there; the firmware is then written over the
+board's USB socket with the wire to RX0 taken off and BOOT held, and BOOT released before the reset at the
+end. Tried on 23-Dec-2026 with an ESP32-D0WDQ6 DevKit: the console shows
+`Identify: ESP32 WiFi Bridge V1.5`, the module joins a network from the menu and the board answers ping and
+the REST interface on its WiFi address.
 
 ## The ARM side
 
