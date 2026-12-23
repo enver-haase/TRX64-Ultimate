@@ -171,8 +171,10 @@ sees no link; with the PS's MAC looping back (`eth_selftest` in `arm/eth.c`) it 
 frame it sends comes back to it with a good checksum. With a cable (23-Dec-2026): the application gets its address from the DHCP server, answers 300 of 300
 pings of 1400 bytes (25 ms on average: the ARM program polls) and serves its REST interface, FTP and Telnet.
 With a card (23-Dec-2026): the settings saved by the application and the ROM files on its flash drive
-are there again after a restart. Not yet done:
-`BOOT.BIN` written to the QSPI flash.
+are there again after a restart.
+From the flash (23-Dec-2026): with `BOOT.BIN` written by `scripts/qspi.tcl` and the boot jumper on QSPI the
+board starts by itself after power-on and after a reset; the card is read, the picture and the drive sound
+are there, and without a network cable the module brings the board into the WiFi network on its own.
 
 ## The bitstream as a release
 
