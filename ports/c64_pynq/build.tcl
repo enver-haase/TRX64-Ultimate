@@ -24,6 +24,8 @@ if {![info exists ::env(TRX_VIVADO_THREADS)]} { set ::env(TRX_VIVADO_THREADS) 8 
 exec python3 [file join $here make_top.py] [file join $cb top.v] [file join $out pynq_top.v]
 exec python3 [file join $here make_sys.py] [file join $cb ultimate_sys.vhd] [file join $out ultimate_sys.vhd]
 exec [file join $here .. .. tools gideon_sources.sh]
+# the cartridge descriptors per CART_TYPE, for an application that writes none (pynq_cart_desc.v)
+exec python3 [file join $here .. .. tools gen_cart_descriptors.py] --verilog [file join $out cart_desc_app.vh]
 
 # text of c64_basic/build.tcl from the one line starting with $from up to the end of the one line containing $to
 proc cb_block {txt from to} {
@@ -55,10 +57,11 @@ if {[regsub { top\.v } $glue " [file join $out pynq_top.v] " glue] != 1} { error
 if {[regsub { ultimate_sys\.vhd \]} $glue " [file join $out ultimate_sys.vhd] \]" glue] != 1} { error "ultimate_sys.vhd not found in c64_basic's file list" }
 eval $glue
 read_verilog [list [file join $here ui2axi.v] [file join $here pynq_mgmt.v] [file join $here pynq_dbg.v] \
-    [file join $here tmds_ddr.v] [file join $here c64_matrix_kbd.v] [file join $here pynq_eth.v]]
+    [file join $here tmds_ddr.v] [file join $here c64_matrix_kbd.v] [file join $here pynq_eth.v] \
+    [file join $here pynq_cart_desc.v] [file join $here pynq_pix_drp.v] [file join $here pynq_drive_audio.v]]
 read_xdc [file join $here pins.xdc]
 
-synth_design -top pynq_top -part $part
+synth_design -top pynq_top -part $part -include_dirs [list $out]
 read_checkpoint -cell c64 $core_dcp
 report_utilization -file $out/utilization_synth.rpt
 opt_design

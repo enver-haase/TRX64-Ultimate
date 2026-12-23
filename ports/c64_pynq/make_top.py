@@ -16,8 +16,14 @@ What changes:
   - clocks: one MMCM makes 50 MHz, 100 MHz and the audio clock from 125 MHz; the
     C64's MMCM (with its System Mode reprogramming) is fed from that 50 MHz
   - memory: the PS DDR through ui2axi in place of the DDR2 controller
-  - HDMI: the 576p50 row only, pixel clock from two MMCMs in a row (125/104,
-    then 25/7 of the C64's clock: exactly the VIC's frame), tmds_ddr for the GTPs
+  - HDMI: the two rows with five TMDS clocks a pixel (576p50, 640x480 at 60 Hz),
+    pixel clock from two MMCMs in a row (125/104, then 25/7 or 16/5 of the C64's
+    clock: exactly the VIC's frame; pynq_pix_drp sets the second for the System
+    Mode's family), tmds_ddr for the GTPs
+  - cartridges: the descriptor of the application's CART_TYPE where the
+    application writes none (pynq_cart_desc: Gideon's application)
+  - sound: drive A's samples as the mixer source Drive 1 (pynq_drive_audio) in
+    place of the SID sockets' audio, which this board does not have
   - the debug port: pynq_dbg (from the ARM side) in place of jtag_dbg, which can
     also reach the C64's ROM block
   - gone: clock synthesizers, flash clock pin, ICAP, USB PHY, both keyboards
@@ -89,6 +95,8 @@ cut("module top #(", '`include "hdmi_modes.vh"', '''module pynq_top (
     // ---- pins of the C64 Ultimate that this board does not have --------------------
     // inputs at their idle level, outputs left open
     wire        HDMI_HPD = hdmi_hpd;
+    wire signed [12:0] drive_audio;        // drive A's sound (ultimate_sys, cpu_clk)
+    wire [15:0] drv_gains;                  // U64_AUDIO_MIXER bytes 0x0C, 0x0D: Drive 1 right, left
     wire        UART_RXD = uart_rxd;
     wire        UART_TXD;
     assign      uart_txd = UART_TXD;
@@ -291,7 +299,15 @@ cut("    rmii_transceiver rmii (", "        .ten_meg_mode(1'b0)\n    );\n",
 cut("    cdce_mode i2c (.clk(clk50)", ".sda_low(sda_low), .done(i2c_done), .mode(vm_mode));\n",
     '''    assign scl_low  = 1'b0;
     assign sda_low  = 1'b0;
-    assign i2c_done = ~por_rst;
+    // no synthesizer: the pixel clock's MMCM (mmcm_pix, HDMI section) is set for the row's family in its place
+    wire        pix_drst, pix_den, pix_dwe, pix_drdy;
+    wire  [6:0] pix_daddr;
+    wire [15:0] pix_di, pix_do;
+    pynq_pix_drp pdrp (
+        .clk(clk50), .rst(por_rst | ~clocks_ok | vm_rst), .v60(vm_mode >= 4'd6),
+        .mmcm_rst(pix_drst), .daddr(pix_daddr), .di(pix_di), .dout(pix_do), .den(pix_den), .dwe(pix_dwe),
+        .drdy(pix_drdy), .done(i2c_done)
+    );
 ''')
 cut("    IOBUF b_scl18 (", "    IOBUF b_sda33 (.IO(I2C33_SDA), .I(1'b0), .T(~sda_lo[2]), .O(sda33_in));\n",
     '''    // open-drain lines with pull-ups and no other device: low only while we pull
@@ -353,22 +369,47 @@ cut("    ODDR #(.DDR_CLK_EDGE(\"SAME_EDGE\")) fwd_mclk (.Q(AUDIO_MCLK)",
 
 # ---- HDMI ---------------------------------------------------------------------------------
 cut("    wire        usrclk, gt_ready;\n", "    BUFG bg_pfb (.I(pfb), .O(pfb_bufg));            // feedback through a BUFG: in phase with usrclk\n",
-    '''    // PYNQ-Z2: the 576p50 row only (gear 5). Its TMDS clock x 5 is 3125/728 of the C64's clock: 125/104 in mmcm_ref,
-    // 25/7 here, so the HDMI frame is exactly the VIC's frame, as the C64 Ultimate's synthesizer makes it.
-    wire        gt_ready = ref_locked;
+    '''    // PYNQ-Z2: the rows with five TMDS clocks a pixel (gear 5), one per family: 576p50 and 640x480 at 60 Hz. The TMDS
+    // clock x 5 is 125/104 (mmcm_ref) times 25/7 or 16/5 (here) of the C64's clock, so the HDMI frame is exactly the
+    // VIC's frame, as the C64 Ultimate's synthesizer makes it. The values below are the 50 Hz ones (the faster
+    // clock, which the timing is checked for); pynq_pix_drp writes the family's before the MMCM leaves its reset.
+    wire        gt_ready = ref_locked & i2c_done;
     wire        pfb, pix_mmcm, pix_locked;
-    MMCME2_BASE #(
-        .CLKIN1_PERIOD(26.390), .DIVCLK_DIVIDE(1), .CLKFBOUT_MULT_F(25.0),  // VCO 947.3 MHz
-        .CLKOUT0_DIVIDE_F(7.0)                                             // 135.337 MHz
+    MMCME2_ADV #(
+        .CLKIN1_PERIOD(26.390), .DIVCLK_DIVIDE(1), .CLKFBOUT_MULT_F(25.0),  // VCO 947.3 MHz (60 Hz: x 16, 630 MHz)
+        .CLKOUT0_DIVIDE_F(7.0)                                             // 135.337 MHz (60 Hz: / 5, 125.9 MHz)
     ) mmcm_pix (
-        .CLKIN1(ref_clk), .CLKFBIN(pfb), .CLKFBOUT(pfb), .CLKOUT0(pix_mmcm),
-        .LOCKED(pix_locked), .RST(~ref_locked), .PWRDWN(1'b0),
+        .CLKIN1(ref_clk), .CLKIN2(1'b0), .CLKINSEL(1'b1), .CLKFBIN(pfb), .CLKFBOUT(pfb), .CLKOUT0(pix_mmcm),
+        .LOCKED(pix_locked), .RST(~ref_locked | pix_drst), .PWRDWN(1'b0),
         .CLKOUT0B(), .CLKOUT1(), .CLKOUT1B(), .CLKOUT2(), .CLKOUT2B(), .CLKOUT3(),
-        .CLKOUT3B(), .CLKOUT4(), .CLKOUT5(), .CLKOUT6(), .CLKFBOUTB()
+        .CLKOUT3B(), .CLKOUT4(), .CLKOUT5(), .CLKOUT6(), .CLKFBOUTB(),
+        .DCLK(clk50), .DADDR(pix_daddr), .DI(pix_di), .DO(pix_do), .DEN(pix_den), .DWE(pix_dwe), .DRDY(pix_drdy),
+        .PSCLK(1'b0), .PSEN(1'b0), .PSINCDEC(1'b0), .PSDONE(),
+        .CLKINSTOPPED(), .CLKFBSTOPPED()
     );
 ''')
 sub("        .clk(pix_clk), .rst(pix_rst), .mode(mode_pix), .align(align), .valid(), .aligned(),",
-    "        .clk(pix_clk), .rst(pix_rst), .mode(4'd0), .align(align), .valid(), .aligned(),")
+    "        .clk(pix_clk), .rst(pix_rst), .mode(mode_pix >= 4'd6 ? 4'd6 : 4'd0), .align(align), .valid(), .aligned(),")
+
+# ---- cartridges: a descriptor for an application that writes none -------------------------
+sub("    (* ASYNC_REG = \"TRUE\" *) reg [7:0] cart_type_s1 = 8'h00, cart_type_s2 = 8'h00;\n",
+    '''    (* ASYNC_REG = "TRUE" *) reg [7:0] cart_type_s1 = 8'h00, cart_type_s2 = 8'h00;
+    wire [343:0] cart_desc_eff;
+    pynq_cart_desc cdesc (.cart_type(cart_type_s2), .app_desc(cart_desc), .desc(cart_desc_eff));
+''')
+sub(".cart_fl_mask(cart_fl_mask), .cart_fl_id(cart_fl_id), .cart_desc(cart_desc), .cart_evt_tgl(cart_evt_tgl),",
+    ".cart_fl_mask(cart_fl_mask), .cart_fl_id(cart_fl_id), .cart_desc(cart_desc_eff), .cart_evt_tgl(cart_evt_tgl),")
+
+# ---- sound: drive A as the mixer source Drive 1, where the sockets' audio was ---------------
+sub(".drive_leds_n(drive_leds_n), .drive_audio(),", ".drive_leds_n(drive_leds_n), .drive_audio(drive_audio),")
+sub("        .sid_gains(sid_gains), .sid_gains2(sid_gains2), .smp_en(smp_en),",
+    "        .sid_gains(sid_gains), .sid_gains2(sid_gains2), .smp_en(smp_en), .drv_gains(drv_gains),")
+cut("    sock_audio sockaud (", "        .out_l(sk_l), .out_r(sk_r)\n    );\n",
+    '''    pynq_drive_audio drvaud (
+        .mclk(mclk), .frame_en(audio_sample_en), .sample(drive_audio), .gains(drv_gains),
+        .out_l(sk_l), .out_r(sk_r)
+    );
+''')
 cut("    // the TMDS bit repeater (gear) and the GTPs", "        .txn({HDMI_CLK_N, HDMI_DATA_N[0], HDMI_DATA_N[1], HDMI_DATA_N[2]})\n    );\n",
     '''    tmds_ddr tmds (
         .clk(pix_clk), .rst(pix_rst), .ce(pce), .sym0(tmds_0), .sym1(tmds_1), .sym2(tmds_2),

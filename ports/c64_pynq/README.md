@@ -30,9 +30,14 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
   On the board (22-Dec-2026): the application starts the C64 with its built-in KERNAL (welcome text on
   the C64's screen); with the three original ROMs written by `scripts/c64.tcl roms` the C64 comes up to
   `READY.`, and a key pressed through the matrix registers (`c64.tcl key 1 2`) appears as `A`.
-  On HDMI (23-Dec-2026): picture and sound in the System Mode PAL (a game with its music and samples).
-  The HDMI output is the 576p50 row only: in the System Mode NTSC, the application's default, the picture rolls.
-  DMA load does not work: the application's boot cartridge never answers.
+  On HDMI (23-Dec-2026): picture and sound in the System Modes PAL (576p50; a game with its music and
+  samples) and NTSC (640x480 at 60 Hz). The pixel clock's MMCM is set for the mode's family through its
+  DRP (`pynq_pix_drp.v`; the words come from `pix_drp_gen.v`).
+  DMA load (23-Dec-2026): a program sent to the REST interface's `run_prg` starts. Gideon's application
+  writes no cartridge descriptor; `pynq_cart_desc.v` takes the one of `tools/gen_cart_descriptors.py`
+  for the application's cartridge type.
+  Drive A's sound (23-Dec-2026) is in the HDMI sound as the application's mixer source Drive 1
+  (`pynq_drive_audio.v`), heard while a game loaded.
   Drive A on the serial bus (23-Dec-2026): a D64 mounted through the REST interface, its directory loaded
   and listed on the C64. The drive needs its ROM as `/Flash/roms/1541.rom`.
   Not yet checked: REU.

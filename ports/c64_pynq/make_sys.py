@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """ultimate_sys.vhd for the PYNQ-Z2, made from c64_basic's: the same file with
-two changes:
+three changes:
 
   * the WiFi UART's module control (uart_dma's boot and enable, which c64_basic
     leaves open) as two more ports, so the application can reset the ESP32
     module and put it into its download mode;
   * the application's flash window as ports (xflash_*) in place of the SPI
     block and its write gate: the board has no flash on the FPGA, the ARM side
-    answers every access (pynq_mgmt.v, arm/flash.c).
+    answers every access (pynq_mgmt.v, arm/flash.c);
+  * the mixer bytes of the source Drive 1 (U64_AUDIO_MIXER 0x0C right, 0x0D
+    left) as a port, for drive A's sound (pynq_drive_audio.v).
 
     make_sys.py <c64_basic/ultimate_sys.vhd> <out/ultimate_sys.vhd>
 """
@@ -58,5 +60,18 @@ cut("    i_flash: entity work.spi_peripheral_io\n", "        SPI_MISO    => flas
 cut("    i_flash_gate: entity work.flash_gate\n", "        flash_csn   => flash_csn );\n", "")
 sub("        boot        => open,\n", "        boot        => wifi_boot,\n")
 sub("        enable      => open,\n", "        enable      => wifi_enable,\n")
+sub("    sid_gains2      : out std_logic_vector(31 downto 0);\n",
+    "    sid_gains2      : out std_logic_vector(31 downto 0);\n"
+    "    drv_gains       : out std_logic_vector(15 downto 0);    -- U64_AUDIO_MIXER bytes 0x0D, 0x0C: Drive 1 left, right\n")
+sub("    signal sid_gains2_i : std_logic_vector(31 downto 0) := X\"80808080\";\n",
+    "    signal sid_gains2_i : std_logic_vector(31 downto 0) := X\"80808080\";\n"
+    "    signal drv_gains_i  : std_logic_vector(15 downto 0) := X\"0000\";\n")
+sub("                when X\"40\" => spk_gain(0)  <= unsigned(io_req.data);\n",
+    "                when X\"0C\" => drv_gains_i(7 downto 0) <= io_req.data;\n"
+    "                when X\"0D\" => drv_gains_i(15 downto 8) <= io_req.data;\n"
+    "                when X\"40\" => spk_gain(0)  <= unsigned(io_req.data);\n")
+sub("    sid_gains2  <= sid_gains2_i;\n",
+    "    sid_gains2  <= sid_gains2_i;\n"
+    "    drv_gains   <= drv_gains_i;\n")
 open(dst, "w", encoding="utf-8").write(s)
 print(f"{dst}: {s.count(chr(10))} lines")
