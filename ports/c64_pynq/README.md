@@ -11,7 +11,7 @@ running next to it, on a PYNQ-Z2 (XC7Z020) instead of the C64 Ultimate board.
 | app loaded from the SPI flash | no flash on the PL | the ARM side puts the application into the memory and writes the boot ROM's magic (`pynq_mgmt.v`) |
 | console UART on a header | USB serial belongs to the PS | a FIFO read through `pynq_mgmt.v`; also 115200 8N1 on PMODA pin 1 (out), pin 2 (in) |
 | HDMI through GTP transceivers, clock synthesizers | TMDS pairs on the PL, one 125 MHz oscillator | stage B |
-| ESP32 WiFi module on a UART | none | an ESP32 board with Gideon's module firmware on PMODB (wiring below); the application identifies the module |
+| ESP32 WiFi module on a UART | none | an ESP32 board with Gideon's module firmware on PMODB (wiring below); joins a network, REST answers over WiFi |
 | configuration flash (W25Q128) on the FPGA | none on the PL; an SD card slot on the PS | the application's flash window goes to the ARM side (`make_sys.py`, `pynq_mgmt.v`), which answers as that chip and keeps its content on the SD card (`arm/flash.c`, `arm/card.c`) |
 | Ethernet PHY (RMII) on the FPGA | a gigabit PHY on the PS's MAC | the application's MAC stays; `pynq_eth.v` takes the place of the RMII transceiver and of the PHY on the MDIO lines, the ARM side passes the frames to and from the PS's MAC (`arm/eth.c`) |
 | USB on the FPGA | one host port on the PS | open |
@@ -99,8 +99,10 @@ The U64-II application talks to the module at 5 Mbit/s (`software/io/wifi/wifi_c
 starts at 6,666,667 bit/s: build it with `UART_BAUDRATE_INIT` set to 5000000 in `main/my_uart.h`, or the
 application gets no reply. A 30-pin ESP32 DevKit has no GPIO0 pin, pin 8 stays open there; the firmware is
 then written over the board's USB socket, with the wires to RX0 and EN taken off. Tried on 23-Dec-2026 with
-an ESP32-D0WDQ6 DevKit: the console shows `Identify: ESP32 WiFi Bridge V1.5`. Joining a network has not
-been tried.
+an ESP32-D0WDQ6 DevKit: the console shows `Identify: ESP32 WiFi Bridge V1.5`, the module joins a network
+from the menu and the board answers ping and the REST interface on its WiFi address. At every start the
+application shows `Low input voltage.` once: it asks the module for the board voltages of an Ultimate 64
+Elite II, which `raw_u64` does not report.
 
 ## The ARM side
 
