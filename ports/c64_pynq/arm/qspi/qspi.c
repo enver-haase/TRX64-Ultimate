@@ -26,6 +26,9 @@ static uint8_t wbuf[CHUNK + 4], rbuf[CHUNK + 4];
 
 static void result(uint32_t r) { Xil_Out32(JOB + 0x0C, r); Xil_DCacheFlush(); xil_printf("qspi: result %08x\r\n", (unsigned)r); for (;;) ; }
 static int xfer(unsigned len) { return XQspiPs_PolledTransfer(&qspi, wbuf, rbuf, len) == XST_SUCCESS; }
+// Sends only. With a receive buffer the driver replaces everything behind the first eight bytes by
+// dummy data, which is right for a read and loses the data of a page program.
+static int xfer_tx(unsigned len) { return XQspiPs_PolledTransfer(&qspi, wbuf, NULL, len) == XST_SUCCESS; }
 
 static uint32_t jedec(void)
 {
@@ -105,7 +108,7 @@ int main(void)
             uint32_t n = len - a > PAGE ? PAGE : len - a;
             if (!write_enable()) result(0xBAD00008);
             addr3(0x02, off + a); memcpy(wbuf + 4, src + a, n);
-            if (!xfer(n + 4) || !wait_ready()) result(0xBAD00009);
+            if (!xfer_tx(n + 4) || !wait_ready()) result(0xBAD00009);
             if (!(a & 0xFFFF)) Xil_Out32(JOB + 0x14, a);
         }
         // read back behind the data and compare
